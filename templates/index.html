@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Smart Business Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <h1 class="logo">Smart Business Dashboard</h1>
+            <div class="nav-right">
+                <span class="user-info">
+                    {{ user }} 
+                    {% if role == 'boss' %}
+                        <span class="badge badge-boss">Boss</span>
+                    {% else %}
+                        <span class="badge badge-dept">Department</span>
+                    {% endif %}
+                </span>
+                <a href="{{ url_for('logout') }}" class="btn btn-secondary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% if compare_mode %}
+            <!-- COMPARE MODE -->
+            <div class="section">
+                <h2>Compare Two Files</h2>
+                <p>Select two files to compare their data</p>
+                
+                <form id="compareForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="file1">File 1:</label>
+                            <select id="file1" name="file1" required>
+                                <option value="">Select file...</option>
+                                {% for file_id, file_info in files.items() %}
+                                    <option value="{{ file_id }}">{{ file_info.original_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="file2">File 2:</label>
+                            <select id="file2" name="file2" required>
+                                <option value="">Select file...</option>
+                                {% for file_id, file_info in files.items() %}
+                                    <option value="{{ file_id }}">{{ file_info.original_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">Compare Files</button>
+                </form>
+                
+                <div id="comparisonResults" style="display: none;">
+                    <h3>Comparison Results</h3>
+                    <div id="comparisonInsights" class="insights-box"></div>
+                    <div id="comparisonCharts" class="charts-container"></div>
+                </div>
+            </div>
+
+        {% elif view_mode %}
+            <!-- VIEW FILE MODE -->
+            <div class="section">
+                <div class="file-header">
+                    <div>
+                        <h2>{{ file_info.original_name }}</h2>
+                        <p class="file-meta">
+                            Uploaded by: {{ file_info.uploaded_by }} | 
+                            Date: {{ file_info.upload_date }} | 
+                            Rows: {{ file_info.rows }} | 
+                            Columns: {{ file_info.columns|length }}
+                        </p>
+                    </div>
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+                </div>
+            </div>
+
+            <!-- Data Cleaning Summary -->
+            <div class="section">
+                <h3>📋 Data Cleaning Summary</h3>
+                <div class="cleaning-summary">
+                    <p><strong>Original:</strong> {{ file_info.cleaning_summary.original_rows }} rows, {{ file_info.cleaning_summary.original_columns }} columns</p>
+                    
+                    {% if file_info.cleaning_summary.removed_duplicates > 0 %}
+                        <p>✓ Removed {{ file_info.cleaning_summary.removed_duplicates }} duplicate rows</p>
+                    {% endif %}
+                    
+                    {% if file_info.cleaning_summary.missing_values_fixed %}
+                        <p>✓ Fixed missing values in {{ file_info.cleaning_summary.missing_values_fixed|length }} columns:</p>
+                        <ul>
+                            {% for col, info in file_info.cleaning_summary.missing_values_fixed.items() %}
+                                <li>{{ col }}: {{ info.count }} values {{ info.method }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    
+                    {% if file_info.cleaning_summary.outliers_detected %}
+                        <p>⚠ Detected outliers in {{ file_info.cleaning_summary.outliers_detected|length }} columns</p>
+                    {% endif %}
+                    
+                    <p><strong>Final:</strong> {{ file_info.cleaning_summary.final_rows }} rows</p>
+                </div>
+            </div>
+
+            <!-- Insights -->
+            <div class="section">
+                <h3>💡 Key Insights</h3>
+                <div class="insights-box">
+                    {% for insight in dashboard.insights %}
+                        <p>{{ insight }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="section">
+                <h3>📊 Visual Analysis</h3>
+                <div class="charts-container">
+                    {% for chart in dashboard.charts %}
+                        <div class="chart-box" id="chart-{{ loop.index }}"></div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Comments Section -->
+            <div class="section">
+                <h3>💬 Comments</h3>
+                
+                {% if role == 'boss' %}
+                    <div class="comment-form">
+                        <textarea id="commentText" placeholder="Write a comment..." rows="3"></textarea>
+                        <button onclick="addComment()" class="btn btn-primary">Add Comment</button>
+                    </div>
+                {% endif %}
+                
+                <div id="commentsContainer" class="comments-list">
+                    {% for comment in comments %}
+                        <div class="comment">
+                            <div class="comment-header">
+                                <strong>{{ comment.user }}</strong>
+                                <span class="comment-date">{{ comment.timestamp }}</span>
+                            </div>
+                            <p>{{ comment.text }}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+        {% else %}
+            <!-- MAIN DASHBOARD MODE -->
+            <div class="section">
+                <div class="dashboard-header">
+                    <div>
+                        <h2>My Files</h2>
+                        <p>Upload and analyze your business data</p>
+                    </div>
+                    <div>
+                        {% if role == 'boss' %}
+                            <a href="{{ url_for('compare') }}" class="btn btn-secondary">Compare Files</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload Section -->
+            <div class="section">
+                <h3>📤 Upload New File</h3>
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <div class="upload-box">
+                        <input type="file" id="fileInput" name="file" accept=".csv,.xlsx,.xls" required>
+                        <button type="submit" class="btn btn-primary">Upload & Analyze</button>
+                    </div>
+                </form>
+                <div id="uploadStatus"></div>
+            </div>
+
+            <!-- Files List -->
+            <div class="section">
+                <h3>📁 Your Files</h3>
+                {% if files %}
+                    <div class="files-grid">
+                        {% for file_id, file_info in files.items() %}
+                            <div class="file-card">
+                                <div class="file-icon">📊</div>
+                                <h4>{{ file_info.original_name }}</h4>
+                                <p class="file-meta">
+                                    {{ file_info.rows }} rows • {{ file_info.columns|length }} columns
+                                </p>
+                                <p class="file-meta">
+                                    Uploaded by: {{ file_info.uploaded_by }}
+                                </p>
+                                <a href="{{ url_for('view_file', file_id=file_id) }}" class="btn btn-primary btn-sm">View Dashboard</a>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="empty-state">No files uploaded yet. Upload a CSV or Excel file to get started!</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+
+    <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
+    
+    {% if view_mode and dashboard %}
+        <script>
+            // Render charts
+            const charts = {{ dashboard.charts | tojson | safe }};
+            if (charts && charts.length > 0) {
+                charts.forEach((chart, index) => {
+                    const chartData = JSON.parse(chart.data);
+                    Plotly.newPlot('chart-' + (index + 1), chartData.data, chartData.layout, {responsive: true});
+                });
+            }
+            
+            // Store file_id for comments
+            const currentFileId = "{{ file_id }}";
+        </script>
+    {% endif %}
+    
+    {% if compare_mode %}
+        <script>
+            document.getElementById('compareForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const formData = new FormData(e.target);
+                const file1 = formData.get('file1');
+                const file2 = formData.get('file2');
+                
+                if (file1 === file2) {
+                    alert('Please select two different files');
+                    return;
+                }
+                
+                try {
+                    const response = await fetch('/compare', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        displayComparison(result.comparison);
+                    } else {
+                        alert('Error: ' + result.error);
+                    }
+                } catch (error) {
+                    alert('Error comparing files: ' + error.message);
+                }
+            });
+            
+            function displayComparison(comparison) {
+                const resultsDiv = document.getElementById('comparisonResults');
+                const insightsDiv = document.getElementById('comparisonInsights');
+                const chartsDiv = document.getElementById('comparisonCharts');
+                
+                // Show results
+                resultsDiv.style.display = 'block';
+                
+                // Display insights
+                insightsDiv.innerHTML = comparison.insights.map(insight => 
+                    `<p>${insight}</p>`
+                ).join('');
+                
+                // Display charts
+                chartsDiv.innerHTML = '';
+                comparison.charts.forEach((chart, index) => {
+                    const chartDiv = document.createElement('div');
+                    chartDiv.className = 'chart-box';
+                    chartDiv.id = 'comparison-chart-' + index;
+                    chartsDiv.appendChild(chartDiv);
+                    
+                    const chartData = JSON.parse(chart.data);
+                    Plotly.newPlot(chartDiv.id, chartData.data, chartData.layout, {responsive: true});
+                });
+                
+                // Scroll to results
+                resultsDiv.scrollIntoView({ behavior: 'smooth' });
+            }
+        </script>
+    {% endif %}
+</body>
+</html>

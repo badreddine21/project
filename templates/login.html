@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Smart Business Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-page">
+    <div class="login-container">
+        <div class="login-box">
+            <h1>Smart Business Dashboard</h1>
+            <p class="subtitle">For Small and Medium Enterprises</p>
+            
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            
+            <form method="POST" action="{{ url_for('login') }}">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" required autofocus>
+                </div>
+                
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                
+                <button type="submit" class="btn btn-primary">Login</button>
+            </form>
+            
+            <div class="login-info">
+                <h3>Demo Accounts:</h3>
+                <div class="demo-accounts">
+                    <div class="account">
+                        <strong>Boss Account:</strong>
+                        <p>Username: <code>boss</code></p>
+                        <p>Password: <code>boss123</code></p>
+                    </div>
+                    <div class="account">
+                        <strong>Department Accounts:</strong>
+                        <p>Sales: <code>sales</code> / <code>sales123</code></p>
+                        <p>Marketing: <code>marketing</code> / <code>marketing123</code></p>
+                        <p>Finance: <code>finance</code> / <code>finance123</code></p>
+                        <p>HR: <code>hr</code> / <code>hr123</code></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
